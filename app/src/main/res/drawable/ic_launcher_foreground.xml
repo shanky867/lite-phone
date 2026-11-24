@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist phone silhouette centered within the 66dp adaptive safe zone -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,30 L66,30 A5,5 0 0 1 71,35 L71,73 A5,5 0 0 1 66,78 L42,78 A5,5 0 0 1 37,73 L37,35 A5,5 0 0 1 42,30 Z"
+        android:strokeColor="#2E4A36"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+    <!-- Calm botanical leaf inside phone -->
+    <path
+        android:fillColor="#3D6B4B"
+        android:pathData="M62,43 C52,43 45,50 45,60 C55,60 62,53 62,43 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,63 C48,57 53,51 59,46"
+        android:strokeColor="#DCE7DC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.0" />
+    <!-- Subtle home bar -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M49,72 L59,72"
+        android:strokeColor="#2E4A36"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+</vector>

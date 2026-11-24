@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lite Phone</string>
+    <string name="app_phone">Phone</string>
+    <string name="app_notes">Notes</string>
+    <string name="app_sms">Messages</string>
+    <string name="app_calculator">Calculator</string>
+    <string name="app_clock">Clock</string>
+    <string name="accessibility_service_label">Lite Phone Focus Guard</string>
+    <string name="accessibility_service_description">Monitors foreground app changes during active focus sessions to keep only your allowed apps accessible and protect active session settings.</string>
+</resources>
