@@ -7,6 +7,7 @@ import com.litephone.app.LitePhoneApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -26,6 +27,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         receiverScope.launch {
             try {
+                app.container.focusRepository.isLoaded.first { it }
                 app.container.sessionController.reconcileSessionState()
             } finally {
                 pendingResult.finish()

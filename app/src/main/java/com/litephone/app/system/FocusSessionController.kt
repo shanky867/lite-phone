@@ -28,10 +28,10 @@ class FocusSessionController(
         startSessionInternal(startEpochMs = now, endEpochMs = now + durationMs)
     }
 
-    suspend fun startSessionUntil(endEpochMs: Long) {
+    suspend fun startSessionUntil(endEpochMs: Long, strictLockMode: Boolean? = null) {
         val now = System.currentTimeMillis()
         if (endEpochMs <= now) return
-        startSessionInternal(startEpochMs = now, endEpochMs = endEpochMs)
+        startSessionInternal(startEpochMs = now, endEpochMs = endEpochMs, strictLockOverride = strictLockMode)
     }
 
     suspend fun extendSession(additionalMs: Long) {
@@ -76,7 +76,11 @@ class FocusSessionController(
         }
     }
 
-    private suspend fun startSessionInternal(startEpochMs: Long, endEpochMs: Long) {
+    private suspend fun startSessionInternal(
+        startEpochMs: Long,
+        endEpochMs: Long,
+        strictLockOverride: Boolean? = null,
+    ) {
         mutex.withLock {
             awaitRepositoryLoaded()
             val existing = focusRepository.state.value.activeSession
@@ -102,7 +106,7 @@ class FocusSessionController(
                 endEpochMs = endEpochMs,
                 plannedDurationMs = plannedDurationMs,
                 dndSnapshot = dndSnapshot,
-                strictLockMode = currentState.strictLockModeDefault,
+                strictLockMode = strictLockOverride ?: currentState.strictLockModeDefault,
             )
             alarmScheduler.scheduleSessionEnd(created.endEpochMs)
             FocusSessionService.start(appContext)

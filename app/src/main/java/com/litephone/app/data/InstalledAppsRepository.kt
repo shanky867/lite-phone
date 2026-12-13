@@ -1,12 +1,12 @@
 package com.litephone.app.data
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
-import android.content.ComponentName
 import android.os.Build
 import com.litephone.app.domain.BlockingPolicyEngine
 import com.litephone.app.domain.model.InstalledAppInfo
@@ -34,52 +34,39 @@ class InstalledAppsRepository(context: Context) {
     private val _apps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     val apps: StateFlow<List<InstalledAppInfo>> = _apps.asStateFlow()
 
-    private val _allLauncherApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
-    val allLauncherApps: StateFlow<List<InstalledAppInfo>> = _allLauncherApps.asStateFlow()
-
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     /**
-     * Queries launcher activities on [Dispatchers.IO], updating [allLauncherApps] (all launchable
-     * apps except Lite Phone) and [apps] (also excluding guarded settings/installer packages).
+     * Queries launcher activities on [Dispatchers.IO], updating [apps] (excluding Lite Phone and
+     * guarded settings/installer packages).
      */
     suspend fun refreshApps() {
         refreshMutex.withLock {
             _isLoading.value = true
             try {
                 val partitioned = withContext(Dispatchers.IO) {
+                    val uniqueByComponent = LinkedHashMap<String, InstalledAppInfo>()
                     val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
                         addCategory(Intent.CATEGORY_LAUNCHER)
                     }
                     val resolveInfos = queryLauncherActivitiesCompat(launcherIntent)
-                    val uniqueByComponent = LinkedHashMap<String, InstalledAppInfo>()
-
                     for (resolveInfo in resolveInfos) {
                         val packageName = resolveInfo.activityInfo?.packageName ?: continue
                         val activityName = resolveInfo.activityInfo?.name
-                        // Hide the main Lite Phone launcher entry itself, but keep its bundled tool activities.
                         if (
                             packageName == BlockingPolicyEngine.LITE_PHONE_PACKAGE &&
                             (activityName == null || activityName == "com.litephone.app.MainActivity")
                         ) {
                             continue
                         }
-                        val componentKey = if (activityName != null) {
-                            "$packageName/$activityName"
-                        } else {
-                            packageName
-                        }
-                        if (uniqueByComponent.containsKey(componentKey)) {
-                            continue
-                        }
-                        val rawLabel: CharSequence? = resolveInfo.loadLabel(packageManager)
-                        val resolvedLabel = rawLabel
-                            ?.toString()
-                            ?.trim()
-                            ?.takeIf { it.isNotEmpty() }
+                        val componentKey = "$packageName/${activityName.orEmpty()}"
+                        if (uniqueByComponent.containsKey(componentKey)) continue
+                        val resolvedLabel = resolveInfo.loadLabel(packageManager)
+                            .toString()
+                            .trim()
+                            .takeIf { it.isNotEmpty() }
                             ?: resolveApplicationLabel(packageName)
-
                         val isSystemApp = (
                             (resolveInfo.activityInfo?.applicationInfo?.flags ?: 0) and
                                 ApplicationInfo.FLAG_SYSTEM
@@ -93,10 +80,12 @@ class InstalledAppsRepository(context: Context) {
                         )
                     }
 
-                    iconCache.keys.retainAll(uniqueByComponent.keys.map { it.substringBefore('/') })
+                    val activeIconKeys = uniqueByComponent.values.map {
+                        iconCacheKey(it.packageName, it.activityName)
+                    }.toSet()
+                    iconCache.keys.retainAll(activeIconKeys)
                     partitionLauncherApps(uniqueByComponent.values)
                 }
-                _allLauncherApps.value = partitioned.allLauncherApps
                 _apps.value = partitioned.allowlistApps
             } finally {
                 _isLoading.value = false
@@ -105,8 +94,11 @@ class InstalledAppsRepository(context: Context) {
     }
 
     /** Loads and caches the application icon for [packageName]/[activityName] on [Dispatchers.IO]. */
-    suspend fun loadAppIcon(packageName: String, activityName: String? = null): Drawable? {
-        val cacheKey = activityName ?: packageName
+    suspend fun loadAppIcon(
+        packageName: String,
+        activityName: String? = null,
+    ): Drawable? {
+        val cacheKey = iconCacheKey(packageName, activityName)
         iconCache[cacheKey]?.let { return it }
         return withContext(Dispatchers.IO) {
             iconCache[cacheKey]?.let { return@withContext it }
@@ -198,6 +190,11 @@ class InstalledAppsRepository(context: Context) {
     )
 
     internal companion object {
+        private fun iconCacheKey(
+            packageName: String,
+            activityName: String?,
+        ): String = "$packageName/${activityName.orEmpty()}"
+
         fun partitionLauncherApps(
             entries: Collection<InstalledAppInfo>,
         ): PartitionedLauncherApps {
@@ -209,11 +206,7 @@ class InstalledAppsRepository(context: Context) {
                 ) {
                     continue
                 }
-                val componentKey = if (entry.activityName != null) {
-                    "${entry.packageName}/${entry.activityName}"
-                } else {
-                    entry.packageName
-                }
+                val componentKey = "${entry.packageName}/${entry.activityName.orEmpty()}"
                 if (uniqueByComponent.containsKey(componentKey)) {
                     continue
                 }

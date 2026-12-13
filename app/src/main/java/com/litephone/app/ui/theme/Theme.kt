@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -15,48 +16,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.litephone.app.domain.model.LauncherFontStyle
 import com.litephone.app.domain.model.ThemeMode
 
 @Composable
 fun LitePhoneTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     useDynamicColor: Boolean = true,
-    fontStyle: LauncherFontStyle = LauncherFontStyle.SANS,
-    fontScale: Float = 1.0f,
-    fontWeightOffset: Int = 0,
-    isLowBatteryMinimal: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
-    val darkTheme = when {
-        isLowBatteryMinimal -> true
-        themeMode == ThemeMode.SYSTEM -> systemDark
-        themeMode == ThemeMode.LIGHT -> false
-        themeMode == ThemeMode.DARK -> true
-        themeMode == ThemeMode.AMOLED -> true
-        themeMode == ThemeMode.E_INK -> false
-        else -> systemDark
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT, ThemeMode.E_INK -> false
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
     }
 
     val context = LocalContext.current
-    val colorScheme = when {
-        isLowBatteryMinimal -> AmoledDarkColorScheme
-        themeMode == ThemeMode.AMOLED -> AmoledDarkColorScheme
-        themeMode == ThemeMode.E_INK -> EInkColorScheme
-        useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val colorScheme = remember(context, darkTheme, themeMode, useDynamicColor) {
+        when {
+            themeMode == ThemeMode.AMOLED -> AmoledDarkColorScheme
+            themeMode == ThemeMode.E_INK -> EInkColorScheme
+            useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            }
+            darkTheme -> BotanicalDarkColorScheme
+            else -> BotanicalLightColorScheme
         }
-        darkTheme -> BotanicalDarkColorScheme
-        else -> BotanicalLightColorScheme
-    }
-
-    val typography = remember(fontStyle, fontScale, fontWeightOffset) {
-        buildLitePhoneTypography(
-            fontStyle = fontStyle,
-            fontScale = fontScale,
-            fontWeightOffset = fontWeightOffset,
-        )
     }
 
     val view = LocalView.current
@@ -70,17 +55,25 @@ fun LitePhoneTheme(
         }
     }
 
-    val motionScheme = if (themeMode == ThemeMode.E_INK || isLowBatteryMinimal) {
-        MotionScheme.standard()
-    } else {
-        MotionScheme.expressive()
+    val reduceAnimations = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+
+    val motionScheme = remember(themeMode, reduceAnimations) {
+        if (themeMode == ThemeMode.E_INK || reduceAnimations) {
+            MotionScheme.standard()
+        } else {
+            MotionScheme.expressive()
+        }
     }
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         motionScheme = motionScheme,
         shapes = LitePhoneShapes,
-        typography = typography,
+        typography = LitePhoneTypography,
         content = content,
     )
 }

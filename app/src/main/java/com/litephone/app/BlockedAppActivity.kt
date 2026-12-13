@@ -18,10 +18,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PauseCircle
@@ -46,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.litephone.app.domain.model.ActiveSession
+import com.litephone.app.ui.components.ExpressiveAdaptiveContainer
+import com.litephone.app.ui.components.ExpressiveHeroCard
 import com.litephone.app.ui.theme.LitePhoneTheme
+import com.litephone.app.ui.theme.MdSpacing
 import com.litephone.app.ui.theme.PillShape
 import com.litephone.app.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -86,8 +88,18 @@ class BlockedAppActivity : ComponentActivity() {
 
             val activeSession = persisted.activeSession
 
-            LaunchedEffect(isLoaded, activeSession) {
-                if (isLoaded && activeSession == null && !isFinishing) {
+            LaunchedEffect(
+                isLoaded,
+                activeSession,
+                blockedPackage,
+                persisted.hardBlockOnLimitPackages,
+            ) {
+                if (
+                    isLoaded &&
+                    activeSession == null &&
+                    blockedPackage !in persisted.hardBlockOnLimitPackages &&
+                    !isFinishing
+                ) {
                     finish()
                 }
             }
@@ -118,9 +130,6 @@ class BlockedAppActivity : ComponentActivity() {
             LitePhoneTheme(
                 themeMode = persisted.themeMode,
                 useDynamicColor = persisted.useDynamicColor,
-                fontStyle = persisted.fontStyle,
-                fontScale = persisted.fontScale,
-                fontWeightOffset = persisted.fontWeightOffset,
             ) {
                 if (activeSession != null) {
                     BlockShieldScreen(
@@ -199,6 +208,7 @@ private fun BlockShieldScreen(
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "blockShieldProgress",
     )
 
@@ -214,155 +224,157 @@ private fun BlockShieldScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        Column(
+        ExpressiveAdaptiveContainer(
+            maxWidth = 600.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(innerPadding),
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                ) {
-                    Text(
-                        text = "Distraction #$attemptNumber paused",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Text(
-                        text = endsAtText,
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
-
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = MdSpacing.lg, vertical = 28.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = if (isSettingsGuard) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
-                    modifier = Modifier.size(80.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isSettingsGuard) {
-                                Icons.Rounded.Lock
-                            } else {
-                                Icons.Rounded.PauseCircle
-                            },
-                            contentDescription = null,
-                            modifier = Modifier.size(38.dp),
-                            tint = if (isSettingsGuard) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
+                    Surface(
+                        shape = PillShape,
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
+                    ) {
+                        Text(
+                            text = "Distraction #$attemptNumber paused",
+                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+
+                    Surface(
+                        shape = PillShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Text(
+                            text = endsAtText,
+                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         )
                     }
                 }
 
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = if (isSettingsGuard) "Settings is locked" else appLabel,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = if (isSettingsGuard) {
-                            "Keep focus active until your timer completes."
-                        } else {
-                            "Paused while focusing"
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = if (isSettingsGuard) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        modifier = Modifier.size(80.dp),
                     ) {
-                        Text(
-                            text = countdownText,
-                            style = MaterialTheme.typography.displayMedium.tabular(),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-
-                        LinearWavyProgressIndicator(
-                            progress = { animatedProgress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = "Time remaining in Lite Mode",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isSettingsGuard) {
+                                    Icons.Rounded.Lock
+                                } else {
+                                    Icons.Rounded.PauseCircle
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(38.dp),
+                                tint = if (isSettingsGuard) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                             )
                         }
                     }
-                }
-            }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(
-                    onClick = onReturnToLitePhone,
-                    shape = PillShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                ) {
-                    Text(
-                        text = "Return to Lite Phone",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = if (isSettingsGuard) "Settings is locked" else appLabel,
+                            style = MaterialTheme.typography.headlineLargeEmphasized,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                        )
+                        Text(
+                            text = if (isSettingsGuard) {
+                                "Keep focus active until your timer completes."
+                            } else {
+                                "Paused while focusing"
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    ExpressiveHeroCard(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = MdSpacing.lg, vertical = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(
+                                text = countdownText,
+                                style = MaterialTheme.typography.displayMedium.tabular(),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+
+                            LinearWavyProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = "Time remaining in Lite Mode",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
+                ) {
+                    Button(
+                        onClick = onReturnToLitePhone,
+                        shape = PillShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp),
+                    ) {
+                        Text(
+                            text = "Return to Lite Phone",
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(MdSpacing.xxs))
+                }
             }
         }
     }
@@ -381,75 +393,79 @@ private fun DailyLimitHardBlockScreen(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        Column(
+        ExpressiveAdaptiveContainer(
+            maxWidth = 600.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(innerPadding),
         ) {
-            Surface(
-                shape = PillShape,
-                color = MaterialTheme.colorScheme.errorContainer,
-            ) {
-                Text(
-                    text = if (limitMinutes != null) {
-                        "Daily limit (${limitMinutes}m) reached"
-                    } else {
-                        "Daily limit reached"
-                    },
-                    style = MaterialTheme.typography.labelLarge.tabular(),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
-            }
-
             Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = MdSpacing.lg, vertical = 28.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.size(80.dp),
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.errorContainer,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            modifier = Modifier.size(38.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    Text(
+                        text = if (limitMinutes != null) {
+                            "Daily limit (${limitMinutes}m) reached"
+                        } else {
+                            "Daily limit reached"
+                        },
+                        style = MaterialTheme.typography.labelLarge.tabular(),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
                 }
-                Text(
-                    text = appLabel,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = "Paused until midnight by your daily limit.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
 
-            Button(
-                onClick = onReturnToLitePhone,
-                shape = PillShape,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-            ) {
-                Text(
-                    text = "Return to Lite Phone",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.size(80.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(38.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    Text(
+                        text = appLabel,
+                        style = MaterialTheme.typography.headlineLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = "Paused until midnight by your daily limit.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                Button(
+                    onClick = onReturnToLitePhone,
+                    shape = PillShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) {
+                    Text(
+                        text = "Return to Lite Phone",
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
+                }
             }
         }
     }

@@ -3,6 +3,7 @@ package com.litephone.app.ui.theme
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -110,6 +111,9 @@ fun Modifier.springPressScale(
     }
 }
 
+/** M3 Emphasized easing curve for ambient continuous animations where springs cannot be used. */
+val ExpressiveEmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
 /** Slow spatial + effects spring transition for screen-level destination changes. */
 fun expressiveScreenTransition(motionScheme: MotionScheme): ContentTransform {
     val enter = scaleIn(
@@ -118,7 +122,7 @@ fun expressiveScreenTransition(motionScheme: MotionScheme): ContentTransform {
     ) + fadeIn(motionScheme.slowEffectsSpec())
     val exit = scaleOut(
         targetScale = 1.02f,
-        animationSpec = motionScheme.slowEffectsSpec(),
+        animationSpec = motionScheme.slowSpatialSpec(),
     ) + fadeOut(motionScheme.slowEffectsSpec())
     return enter togetherWith exit
 }
@@ -133,18 +137,5 @@ fun expressiveTabTransition(
         fadeIn(motionScheme.defaultEffectsSpec())
     val exit = slideOutHorizontally(motionScheme.defaultSpatialSpec()) { w -> -dir * (w / 5) } +
         fadeOut(motionScheme.defaultEffectsSpec())
-    return enter togetherWith exit
-}
-
-/** Fast spatial + effects spring transition for compact dock/tool pane swaps. */
-fun expressiveCompactTransition(motionScheme: MotionScheme): ContentTransform {
-    val enter = scaleIn(
-        initialScale = 0.95f,
-        animationSpec = motionScheme.fastSpatialSpec(),
-    ) + fadeIn(motionScheme.fastEffectsSpec())
-    val exit = scaleOut(
-        targetScale = 0.95f,
-        animationSpec = motionScheme.fastEffectsSpec(),
-    ) + fadeOut(motionScheme.fastEffectsSpec())
     return enter togetherWith exit
 }

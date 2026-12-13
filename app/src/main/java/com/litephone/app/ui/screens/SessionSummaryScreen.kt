@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,12 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -27,12 +23,13 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -45,6 +42,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.litephone.app.domain.model.SessionOutcome
 import com.litephone.app.domain.model.SessionRecord
+import com.litephone.app.ui.components.ExpressiveAdaptiveContainer
+import com.litephone.app.ui.components.ExpressiveHeroCard
+import com.litephone.app.ui.components.ExpressiveShapeBadge
+import com.litephone.app.ui.theme.MdSpacing
 import com.litephone.app.ui.theme.PillShape
 import com.litephone.app.ui.theme.tabular
 import java.util.Date
@@ -70,57 +71,61 @@ fun SessionSummaryScreen(
         formatSummaryDuration(summary.actualDurationMs)
     }
 
-    Surface(
+    Scaffold(
         modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
-        Column(
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        ExpressiveAdaptiveContainer(
+            maxWidth = 600.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(innerPadding),
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(32.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = MdSpacing.lg, vertical = 28.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Spacer(modifier = Modifier.height(MdSpacing.sm))
+
+                ExpressiveHeroCard(
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    val motionScheme = MaterialTheme.motionScheme
-                    val badgeScale = remember { Animatable(0.6f) }
-                    LaunchedEffect(summary.id) {
-                        badgeScale.animateTo(
-                            targetValue = 1f,
-                            animationSpec = motionScheme.slowSpatialSpec(),
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isCompleted) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        },
+                    Column(
                         modifier = Modifier
-                            .size(72.dp)
-                            .graphicsLayer {
+                            .fillMaxWidth()
+                            .padding(horizontal = MdSpacing.lg, vertical = MdSpacing.xl),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val motionScheme = MaterialTheme.motionScheme
+                        val badgeScale = remember { Animatable(0.6f) }
+                        LaunchedEffect(summary.id) {
+                            badgeScale.animateTo(
+                                targetValue = 1f,
+                                animationSpec = motionScheme.slowSpatialSpec(),
+                            )
+                        }
+                        ExpressiveShapeBadge(
+                            shape = MaterialShapes.Cookie9Sided.toShape(),
+                            size = 76.dp,
+                            containerColor = if (isCompleted) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            },
+                            contentColor = if (isCompleted) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            },
+                            modifier = Modifier.graphicsLayer {
                                 scaleX = badgeScale.value
                                 scaleY = badgeScale.value
                             },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        ) {
                             Icon(
                                 imageVector = if (isCompleted) {
                                     Icons.Rounded.CheckCircle
@@ -128,126 +133,121 @@ fun SessionSummaryScreen(
                                     Icons.Rounded.PauseCircle
                                 },
                                 contentDescription = null,
-                                tint = if (isCompleted) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                },
-                                modifier = Modifier.size(38.dp),
+                                modifier = Modifier.size(36.dp),
                             )
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(20.dp))
 
-                    Text(
-                        text = if (isCompleted) "Focus complete" else "Session ended early",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = if (isCompleted) {
-                            "Your focus window finished cleanly. Welcome back."
-                        } else {
-                            "Every mindful stretch still supports calmer habits."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    Surface(
-                        shape = PillShape,
-                        color = if (currentStreakDays > 0) {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalFireDepartment,
-                                contentDescription = null,
-                                tint = if (currentStreakDays > 0) {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = when (currentStreakDays) {
-                                    0 -> "Complete a session to start a streak"
-                                    1 -> "1-day streak"
-                                    else -> "$currentStreakDays-day streak"
-                                },
-                                style = MaterialTheme.typography.labelLarge.tabular(),
-                                color = if (currentStreakDays > 0) {
-                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        SummaryMetricTile(
-                            icon = Icons.Rounded.Timer,
-                            value = focusedDurationText,
-                            label = "Focused",
-                            modifier = Modifier.weight(1f),
+                        Text(
+                            text = if (isCompleted) "Focus complete" else "Session ended early",
+                            style = MaterialTheme.typography.headlineMediumEmphasized,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
                         )
-                        SummaryMetricTile(
-                            icon = Icons.Rounded.Block,
-                            value = summary.blockedAttempts.toString(),
-                            label = if (summary.blockedAttempts == 1) {
-                                "Distraction paused"
+
+                        Spacer(modifier = Modifier.height(MdSpacing.xs))
+
+                        Text(
+                            text = if (isCompleted) {
+                                "Your focus window finished cleanly. Welcome back."
                             } else {
-                                "Distractions paused"
+                                "Every mindful stretch still supports calmer habits."
                             },
-                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        Surface(
+                            shape = PillShape,
+                            color = if (currentStreakDays > 0) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = MdSpacing.md, vertical = MdSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocalFireDepartment,
+                                    contentDescription = null,
+                                    tint = if (currentStreakDays > 0) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = when (currentStreakDays) {
+                                        0 -> "Complete a session to start a streak"
+                                        1 -> "1-day streak"
+                                        else -> "$currentStreakDays-day streak"
+                                    },
+                                    style = MaterialTheme.typography.labelLargeEmphasized.tabular(),
+                                    color = if (currentStreakDays > 0) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(MdSpacing.lg))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(MdSpacing.sm),
+                        ) {
+                            SummaryMetricTile(
+                                icon = Icons.Rounded.Timer,
+                                value = focusedDurationText,
+                                label = "Focused",
+                                modifier = Modifier.weight(1f),
+                            )
+                            SummaryMetricTile(
+                                icon = Icons.Rounded.Block,
+                                value = summary.blockedAttempts.toString(),
+                                label = if (summary.blockedAttempts == 1) {
+                                    "Distraction paused"
+                                } else {
+                                    "Distractions paused"
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(MdSpacing.md))
+
+                        Text(
+                            text = timeRangeText,
+                            style = MaterialTheme.typography.labelMedium.tabular(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(MdSpacing.lg))
 
+                Button(
+                    onClick = onDone,
+                    shape = PillShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
+                ) {
                     Text(
-                        text = timeRangeText,
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Done",
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Button(
-                onClick = onDone,
-                shape = PillShape,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Text(
-                    text = "Done",
-                    style = MaterialTheme.typography.titleMedium,
-                )
             }
         }
     }
@@ -262,13 +262,13 @@ private fun SummaryMetricTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 16.dp),
+                .padding(horizontal = 14.dp, vertical = MdSpacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
@@ -277,10 +277,10 @@ private fun SummaryMetricTile(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp),
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(MdSpacing.xs))
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall.tabular(),
+                style = MaterialTheme.typography.headlineSmallEmphasized.tabular(),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )

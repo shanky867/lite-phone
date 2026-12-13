@@ -3,14 +3,12 @@ package com.litephone.app.system
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.telecom.TelecomManager
 import android.view.inputmethod.InputMethodManager
 import com.litephone.app.domain.model.SystemEnvironmentPackages
-import com.litephone.app.phone.DialerActivity
 
 /**
  * Dynamically resolves environment system packages (launchers, dialers, IMEs, clock/alarm apps)
@@ -48,9 +46,14 @@ class SystemPackageResolver(context: Context) {
     }
 
     fun getDefaultDialerLaunchIntent(): Intent? {
-        return Intent(appContext, DialerActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val defaultPkg = getDefaultDialerPackageName()
+        if (defaultPkg != null) {
+            packageManager.getLaunchIntentForPackage(defaultPkg)?.let { intent ->
+                return intent.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            }
         }
+        val dialIntent = Intent(Intent.ACTION_DIAL).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        return if (resolveDefaultActivityPackage(dialIntent) != null) dialIntent else null
     }
 
     fun getDefaultDialerLabel(): String {
@@ -65,44 +68,6 @@ class SystemPackageResolver(context: Context) {
             return resolvedLabel
         }
         return DEFAULT_DIALER_LABEL
-    }
-
-    fun getDefaultClockLaunchIntent(): Intent? {
-        val alarmIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        if (resolveDefaultActivityPackage(alarmIntent) != null) {
-            return alarmIntent
-        }
-        for (pkg in getEnvironmentPackages().clockPackages) {
-            packageManager.getLaunchIntentForPackage(pkg)?.let { intent ->
-                return intent.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            }
-        }
-        return null
-    }
-
-    fun getDefaultCalendarLaunchIntent(): Intent? {
-        val selectorIntent = Intent.makeMainSelectorActivity(
-            Intent.ACTION_MAIN,
-            Intent.CATEGORY_APP_CALENDAR,
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        if (resolveDefaultActivityPackage(selectorIntent) != null) {
-            return selectorIntent
-        }
-        val calendarUriIntent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("content://com.android.calendar/time/"),
-        ).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        return if (resolveDefaultActivityPackage(calendarUriIntent) != null) {
-            calendarUriIntent
-        } else {
-            null
-        }
     }
 
     private fun resolveEnvironmentPackages(): SystemEnvironmentPackages {

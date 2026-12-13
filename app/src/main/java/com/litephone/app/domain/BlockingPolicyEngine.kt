@@ -94,12 +94,8 @@ object BlockingPolicyEngine {
         env: SystemEnvironmentPackages,
         nowEpochMs: Long,
     ): BlockingDecision {
-        val activeSession = state.activeSession
-        val inBedtime = state.bedtimeModeEnabled
-        if (activeSession == null && !inBedtime) {
-            return BlockingDecision.Allow
-        }
-        if (activeSession != null && nowEpochMs >= activeSession.endEpochMs) {
+        val activeSession = state.activeSession ?: return BlockingDecision.Allow
+        if (nowEpochMs >= activeSession.endEpochMs) {
             return BlockingDecision.SessionExpired
         }
         if (
@@ -123,14 +119,6 @@ object BlockingPolicyEngine {
         }
         if (packageName in env.dialerPackages || packageName in ESSENTIAL_DIALER_PACKAGES) {
             return BlockingDecision.Allow
-        }
-        if (inBedtime && activeSession == null) {
-            // In Bedtime Mode, only the Alarm/Clock app (in addition to Dialer) stays accessible.
-            return if (packageName in env.clockPackages) {
-                BlockingDecision.Allow
-            } else {
-                BlockingDecision.Block(packageName = packageName, isSettingsGuard = false)
-            }
         }
         if (
             packageName in env.clockPackages &&

@@ -1,12 +1,12 @@
 package com.litephone.app.ui.components
 
 import android.graphics.drawable.Drawable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -77,20 +77,34 @@ fun MonochromeAppIcon(
         value = extracted
     }
 
-    val containerColor = if (highlighted) {
-        MaterialTheme.colorScheme.primaryContainer
+    val motionScheme = MaterialTheme.motionScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (highlighted) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "monoIconContainer",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (highlighted) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "monoIconTint",
+    )
+    val iconShape = if (size >= 40.dp) {
+        MaterialTheme.shapes.large
     } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-    val iconTint = if (highlighted) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
+        MaterialTheme.shapes.medium
     }
 
     Surface(
         modifier = modifier.size(size),
-        shape = RoundedCornerShape(14.dp),
+        shape = iconShape,
         color = containerColor,
     ) {
         val loaded = iconData
@@ -148,9 +162,14 @@ fun MonochromeAppIcon(
             }
         } else {
             Box(contentAlignment = Alignment.Center) {
+                val fallbackStyle = when {
+                    size >= 52.dp -> MaterialTheme.typography.titleLargeEmphasized
+                    size >= 36.dp -> MaterialTheme.typography.titleSmallEmphasized
+                    else -> MaterialTheme.typography.labelMediumEmphasized
+                }
                 Text(
                     text = label.firstOrNull()?.uppercase() ?: "?",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = fallbackStyle,
                     color = iconTint,
                 )
             }

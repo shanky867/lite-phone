@@ -21,34 +21,35 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -59,7 +60,7 @@ import androidx.compose.material3.TimePickerDisplayMode
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonSize
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -79,23 +80,31 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.litephone.app.domain.AwarenessCalculator
 import com.litephone.app.domain.InsightsCalculator
 import com.litephone.app.domain.model.DailyFocusPoint
 import com.litephone.app.domain.model.SessionOutcome
 import com.litephone.app.domain.model.SessionRecord
 import com.litephone.app.domain.model.TimeOfDayFocusBucket
 import com.litephone.app.ui.LitePhoneUiState
+import com.litephone.app.ui.components.ExpressiveAdaptiveContainer
+import com.litephone.app.ui.components.ExpressiveAppTopBar
+import com.litephone.app.ui.components.ExpressiveGroupItem
+import com.litephone.app.ui.components.ExpressiveHeroCard
+import com.litephone.app.ui.components.ExpressiveModalSheet
+import com.litephone.app.ui.components.ExpressiveSettingValueRow
+import com.litephone.app.ui.components.ExpressiveTopBarIconButton
+import com.litephone.app.ui.theme.MdSpacing
 import com.litephone.app.ui.theme.PillShape
 import com.litephone.app.ui.theme.RollingCountdownText
 import com.litephone.app.ui.theme.expressiveTabTransition
 import com.litephone.app.ui.theme.tabular
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
@@ -121,6 +130,8 @@ private val DURATION_PRESETS = listOf(
     DurationPreset("2h", "2h", 120 * 60_000L),
 )
 
+private val SETTINGS_GOAL_PRESETS = listOf(30, 45, 60, 90, 120, 180)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FocusPage(
@@ -129,11 +140,11 @@ fun FocusPage(
     onStartUntilTimeSession: (Long) -> Unit,
     onSetDailyFocusGoalMinutes: (Int) -> Unit,
     onOpenPermissions: () -> Unit,
+    onOpenAllowedApps: () -> Unit,
+    onOpenAppLimits: () -> Unit,
+    onOpenSettings: () -> Unit,
     resolveAppLabel: (String) -> String,
     onSetStrictLockMode: (Boolean) -> Unit = {},
-    onSetScreenTimeGoalMinutes: (Int) -> Unit = {},
-    onSetEndOfDayReflection: (Boolean) -> Unit = {},
-    onToggleBedtimeMode: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -163,87 +174,113 @@ fun FocusPage(
     var showHistorySheet by rememberSaveable { mutableStateOf(false) }
     var showDailyGoalDialog by rememberSaveable { mutableStateOf(false) }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val limitsAndPausesCount = (uiState.persisted.mindfulPausePackages + uiState.persisted.appDailyLimitsMinutes.keys).size
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            ExpressiveAppTopBar(
+                title = "Lite Phone",
+                subtitle = if (uiState.permissions.accessibilityEnabled) "Focus Guard active" else "Setup needed",
+                actions = {
+                    ExpressiveTopBarIconButton(
+                        onClick = onOpenPermissions,
+                        icon = Icons.Rounded.Shield,
+                        contentDescription = "Permissions",
+                        showBadge = !uiState.permissions.accessibilityEnabled,
+                    )
+                    ExpressiveTopBarIconButton(
+                        onClick = onOpenSettings,
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                    )
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
     ) { innerPadding ->
-        LazyColumn(
+        ExpressiveAdaptiveContainer(
+            maxWidth = 840.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(innerPadding),
         ) {
-            item {
-                Text(
-                    text = "Focus",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(MdSpacing.md),
+            ) {
+                item {
+                    HeroFocusCard(
+                        uiState = uiState,
+                        scheduleMode = scheduleMode,
+                        onScheduleModeChange = { scheduleMode = it },
+                        selectedDurationMs = selectedDurationMs,
+                        isCustomDuration = isCustomDuration,
+                        onSelectPreset = { preset ->
+                            isCustomDuration = false
+                            selectedDurationMs = preset.durationMs
+                        },
+                        onOpenCustomDuration = { showCustomDurationDialog = true },
+                        targetHour = targetHour,
+                        targetMinute = targetMinute,
+                        onOpenTimePicker = { showTimePicker = true },
+                        onSetStrictLockMode = onSetStrictLockMode,
+                        onOpenPermissions = onOpenPermissions,
+                        onStartFocus = {
+                            if (scheduleMode == FocusScheduleMode.DURATION) {
+                                onStartDurationSession(selectedDurationMs)
+                            } else {
+                                val endEpoch = computeUntilEndEpochMs(
+                                    nowEpochMs = uiState.nowEpochMs,
+                                    hour = targetHour,
+                                    minute = targetMinute,
+                                ).first
+                                onStartUntilTimeSession(endEpoch)
+                            }
+                        },
+                    )
+                }
 
-            item {
-                HeroFocusCard(
-                    uiState = uiState,
-                    scheduleMode = scheduleMode,
-                    onScheduleModeChange = { scheduleMode = it },
-                    selectedDurationMs = selectedDurationMs,
-                    isCustomDuration = isCustomDuration,
-                    onSelectPreset = { preset ->
-                        isCustomDuration = false
-                        selectedDurationMs = preset.durationMs
-                    },
-                    onOpenCustomDuration = { showCustomDurationDialog = true },
-                    targetHour = targetHour,
-                    targetMinute = targetMinute,
-                    onOpenTimePicker = { showTimePicker = true },
-                    onSetStrictLockMode = onSetStrictLockMode,
-                    onStartFocus = {
-                        if (!uiState.permissions.accessibilityEnabled) {
-                            onOpenPermissions()
-                        } else if (scheduleMode == FocusScheduleMode.DURATION) {
-                            onStartDurationSession(selectedDurationMs)
-                        } else {
-                            val endEpoch = computeUntilEndEpochMs(
-                                nowEpochMs = uiState.nowEpochMs,
-                                hour = targetHour,
-                                minute = targetMinute,
-                            ).first
-                            onStartUntilTimeSession(endEpoch)
-                        }
-                    },
-                )
-            }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xxs)) {
+                        ExpressiveSettingValueRow(
+                            index = 0,
+                            count = 2,
+                            icon = Icons.Rounded.Apps,
+                            title = "Allowed apps",
+                            subtitle = "Always accessible during active sessions",
+                            value = "${uiState.persisted.allowedPackages.size} apps",
+                            onClick = onOpenAllowedApps,
+                        )
+                        ExpressiveSettingValueRow(
+                            index = 1,
+                            count = 2,
+                            icon = Icons.Rounded.HourglassBottom,
+                            title = "App limits & Mindful Pause",
+                            subtitle = "Daily budgets and breathing prompts",
+                            value = if (limitsAndPausesCount == 0) "None" else "$limitsAndPausesCount active",
+                            onClick = onOpenAppLimits,
+                        )
+                    }
+                }
 
-            item {
-                FocusInsightsCard(
-                    uiState = uiState,
-                    resolveAppLabel = resolveAppLabel,
-                    onOpenDailyGoal = { showDailyGoalDialog = true },
-                    onShowAllHistory = { showHistorySheet = true },
-                )
-            }
+                item {
+                    FocusInsightsCard(
+                        uiState = uiState,
+                        resolveAppLabel = resolveAppLabel,
+                        onOpenDailyGoal = { showDailyGoalDialog = true },
+                        onShowAllHistory = { showHistorySheet = true },
+                    )
+                }
 
-            item {
-                BedtimeModeCard(
-                    uiState = uiState,
-                    onToggleBedtimeMode = onToggleBedtimeMode,
-                )
-            }
-
-            item {
-                AwarenessAndTrendsCard(
-                    uiState = uiState,
-                    onSetScreenTimeGoalMinutes = onSetScreenTimeGoalMinutes,
-                    onSetEndOfDayReflection = onSetEndOfDayReflection,
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
+                item {
+                    Spacer(modifier = Modifier.height(MdSpacing.sm))
+                }
             }
         }
     }
@@ -320,10 +357,8 @@ fun FocusPage(
     }
 
     if (showHistorySheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        ExpressiveModalSheet(
             onDismissRequest = { showHistorySheet = false },
-            sheetState = sheetState,
         ) {
             SessionHistorySheetContent(
                 history = uiState.persisted.history,
@@ -346,16 +381,13 @@ private fun HeroFocusCard(
     targetMinute: Int,
     onOpenTimePicker: () -> Unit,
     onSetStrictLockMode: (Boolean) -> Unit = {},
+    onOpenPermissions: () -> Unit = {},
     onStartFocus: () -> Unit,
 ) {
     val context = LocalContext.current
 
-    Card(
+    ExpressiveHeroCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
     ) {
         Column(
             modifier = Modifier
@@ -473,9 +505,9 @@ private fun HeroFocusCard(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(MaterialTheme.shapes.medium)
                                 .clickable(onClick = onOpenTimePicker),
-                            shape = RoundedCornerShape(24.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ) {
                             Row(
@@ -539,18 +571,20 @@ private fun HeroFocusCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable {
-                        onSetStrictLockMode(!uiState.persisted.strictLockModeDefault)
-                    }
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    .clip(MaterialTheme.shapes.large)
+                    .toggleable(
+                        value = uiState.persisted.strictLockModeDefault,
+                        role = Role.Switch,
+                        onValueChange = onSetStrictLockMode,
+                    )
+                    .padding(horizontal = MdSpacing.xxs, vertical = MdSpacing.xxs),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Strict lock mode",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -561,7 +595,18 @@ private fun HeroFocusCard(
                 }
                 Switch(
                     checked = uiState.persisted.strictLockModeDefault,
-                    onCheckedChange = onSetStrictLockMode,
+                    onCheckedChange = null,
+                    thumbContent = if (uiState.persisted.strictLockModeDefault) {
+                        {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
 
@@ -579,11 +624,39 @@ private fun HeroFocusCard(
                     contentDescription = null,
                     modifier = Modifier.size(22.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(MdSpacing.xs))
                 Text(
                     text = "Start Lite Mode",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
                 )
+            }
+
+            if (!uiState.permissions.accessibilityEnabled) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    onClick = onOpenPermissions,
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shield,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = "Enable Focus Guard (Accessibility) to block other apps. Tap to set up.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
     }
@@ -627,12 +700,8 @@ private fun FocusInsightsCard(
         }
     }
 
-    Card(
+    ExpressiveHeroCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
     ) {
         Column(
             modifier = Modifier
@@ -646,7 +715,7 @@ private fun FocusInsightsCard(
             ) {
                 Text(
                     text = "Focus stats",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Surface(
@@ -678,7 +747,6 @@ private fun FocusInsightsCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Radial Daily Goal Gauge + KPI tiles
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -728,7 +796,6 @@ private fun FocusInsightsCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Graph 1: 7-Day Bar + Trend Line Chart
             WeeklyFocusChartSection(
                 weeklyDays = weeklySeries,
                 weekTotalMinutes = insights.weekTotalFocusedMinutes,
@@ -737,12 +804,10 @@ private fun FocusInsightsCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Graph 2: Time-of-Day Rhythm Distribution Graph
             TimeOfDayRhythmGraph(
                 buckets = timeBuckets,
             )
 
-            // Graph 3: Top Paused Apps Horizontal Bar Graph
             if (insights.topBlockedApps.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
@@ -752,19 +817,25 @@ private fun FocusInsightsCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 val maxBlocked = insights.topBlockedApps.maxOf { it.count }.coerceAtLeast(1)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    insights.topBlockedApps.forEach { stat ->
+                val motionScheme = MaterialTheme.motionScheme
+                Column(verticalArrangement = Arrangement.spacedBy(MdSpacing.xxs)) {
+                    insights.topBlockedApps.forEachIndexed { idx, stat ->
                         val label = resolveAppLabel(stat.packageName)
                         val ratio = (stat.count.toFloat() / maxBlocked.toFloat()).coerceIn(0.08f, 1f)
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth(),
+                        val animatedRatio by animateFloatAsState(
+                            targetValue = ratio,
+                            animationSpec = motionScheme.defaultEffectsSpec(),
+                            label = "topBlocked_${stat.packageName}",
+                        )
+                        ExpressiveGroupItem(
+                            index = idx,
+                            count = insights.topBlockedApps.size,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = MdSpacing.sm, vertical = 10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Row(
@@ -786,12 +857,9 @@ private fun FocusInsightsCard(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { ratio },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(PillShape),
+                                LinearWavyProgressIndicator(
+                                    progress = { animatedRatio },
+                                    modifier = Modifier.fillMaxWidth(),
                                     color = MaterialTheme.colorScheme.tertiary,
                                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 )
@@ -888,13 +956,13 @@ private fun WeeklyFocusChartSection(
         30,
     )
     val barColorToday = MaterialTheme.colorScheme.primary
-    val barColorPast = MaterialTheme.colorScheme.secondaryContainer
+    val barColorPast = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
     val barColorEmpty = MaterialTheme.colorScheme.surfaceContainerHighest
     val trendLineColor = MaterialTheme.colorScheme.primary
     val goalLineColor = MaterialTheme.colorScheme.outlineVariant
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.largeIncreased,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1025,7 +1093,7 @@ private fun TimeOfDayRhythmGraph(
     val emptyColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.largeIncreased,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1110,7 +1178,7 @@ private fun InsightMetricTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
@@ -1147,7 +1215,7 @@ private fun SessionRecordRow(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
@@ -1303,6 +1371,79 @@ private fun DurationStepperColumn(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SettingsDailyGoalDialog(
+    initialGoalMinutes: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var goalMinutes by remember { mutableIntStateOf(initialGoalMinutes.coerceIn(15, 720)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Daily focus goal", style = MaterialTheme.typography.headlineSmallEmphasized) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(MdSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SETTINGS_GOAL_PRESETS.forEach { preset ->
+                        FilterChip(
+                            selected = goalMinutes == preset,
+                            onClick = { goalMinutes = preset },
+                            shape = PillShape,
+                            label = {
+                                Text(
+                                    formatMinutesCompact(preset),
+                                    style = MaterialTheme.typography.labelLarge.tabular(),
+                                )
+                            },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalIconButton(
+                        onClick = { goalMinutes = (goalMinutes - 15).coerceAtLeast(15) },
+                    ) {
+                        Icon(Icons.Rounded.Remove, contentDescription = "Decrease goal")
+                    }
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Text(
+                        text = formatMinutesCompact(goalMinutes),
+                        style = MaterialTheme.typography.headlineSmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    FilledTonalIconButton(
+                        onClick = { goalMinutes = (goalMinutes + 15).coerceAtMost(720) },
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Increase goal")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(goalMinutes) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
 @Composable
 private fun SessionHistorySheetContent(
     history: List<SessionRecord>,
@@ -1315,299 +1456,29 @@ private fun SessionHistorySheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
             .padding(horizontal = 20.dp)
-            .padding(bottom = 24.dp),
+            .padding(bottom = MdSpacing.lg),
     ) {
         Text(
             text = "Recent sessions",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = MdSpacing.xxs),
         )
         Spacer(modifier = Modifier.height(14.dp))
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
         ) {
-            items(sorted, key = { it.id }) { record ->
+            itemsIndexed(sorted, key = { _, it -> it.id }) { _, record ->
                 SessionRecordRow(
                     record = record,
                     context = context,
                 )
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BedtimeModeCard(
-    uiState: LitePhoneUiState,
-    onToggleBedtimeMode: (Boolean) -> Unit,
-) {
-    val persisted = uiState.persisted
-    val scheduleText = remember(
-        persisted.bedtimeStartHour,
-        persisted.bedtimeStartMinute,
-        persisted.bedtimeEndHour,
-        persisted.bedtimeEndMinute,
-    ) {
-        String.format(
-            Locale.getDefault(),
-            "%02d:%02d – %02d:%02d",
-            persisted.bedtimeStartHour,
-            persisted.bedtimeStartMinute,
-            persisted.bedtimeEndHour,
-            persisted.bedtimeEndMinute,
-        )
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Bedtime,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Bedtime mode",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Phone & Clock only · Schedule $scheduleText",
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = persisted.bedtimeModeEnabled,
-                onCheckedChange = onToggleBedtimeMode,
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AwarenessAndTrendsCard(
-    uiState: LitePhoneUiState,
-    onSetScreenTimeGoalMinutes: (Int) -> Unit,
-    onSetEndOfDayReflection: (Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    val persisted = uiState.persisted
-    val today = remember(uiState.nowEpochMs) {
-        Instant.ofEpochMilli(uiState.nowEpochMs).atZone(ZoneId.systemDefault()).toLocalDate()
-    }
-    val todayIso = today.toString()
-    val todayRecord = persisted.awarenessHistory[todayIso]
-    val streakDays = remember(persisted.awarenessHistory, persisted.screenTimeGoalMinutes, today) {
-        AwarenessCalculator.screenTimeUnderGoalStreak(
-            history = persisted.awarenessHistory,
-            goalMinutes = persisted.screenTimeGoalMinutes,
-            today = today,
-        )
-    }
-    val firstUnlockLabel = remember(todayRecord?.firstUnlockEpochMs, context) {
-        todayRecord?.firstUnlockEpochMs?.let { DateFormat.getTimeFormat(context).format(Date(it)) } ?: "—"
-    }
-    var trendDays by rememberSaveable { mutableIntStateOf(7) }
-    val trendApps = if (trendDays == 7) uiState.topApps7d else uiState.topApps30d
-    val maxDurationMs = trendApps.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Phone awareness",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "${streakDays}d under goal",
-                    style = MaterialTheme.typography.labelMedium.tabular(),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                AwarenessStatColumn(
-                    label = "Pickups",
-                    value = (todayRecord?.pickups ?: 0).toString(),
-                )
-                AwarenessStatColumn(
-                    label = "First unlock",
-                    value = firstUnlockLabel,
-                )
-                AwarenessStatColumn(
-                    label = "Daily goal",
-                    value = "${persisted.screenTimeGoalMinutes / 60}h ${persisted.screenTimeGoalMinutes % 60}m",
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                listOf(90, 120, 180, 240).forEach { goalMins ->
-                    FilterChip(
-                        selected = persisted.screenTimeGoalMinutes == goalMins,
-                        onClick = { onSetScreenTimeGoalMinutes(goalMins) },
-                        label = {
-                            Text(
-                                text = "${goalMins / 60}h${if (goalMins % 60 == 0) "" else " ${goalMins % 60}m"}",
-                                style = MaterialTheme.typography.labelSmall.tabular(),
-                            )
-                        },
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "App trends",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = trendDays == 7,
-                        onClick = { trendDays = 7 },
-                        label = { Text("7d") },
-                    )
-                    FilterChip(
-                        selected = trendDays == 30,
-                        onClick = { trendDays = 30 },
-                        label = { Text("30d") },
-                    )
-                }
-            }
-
-            if (trendApps.isEmpty()) {
-                Text(
-                    text = "Usage trends appear once Usage Access has recorded data.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                val motionScheme = MaterialTheme.motionScheme
-                trendApps.take(5).forEach { entry ->
-                    val ratio = (entry.durationMs.toFloat() / maxDurationMs.toFloat()).coerceIn(0f, 1f)
-                    val animatedRatio by animateFloatAsState(
-                        targetValue = ratio,
-                        animationSpec = motionScheme.defaultEffectsSpec(),
-                        label = "trendBar_${entry.packageName}",
-                    )
-                    val hrs = entry.minutes / 60
-                    val mins = entry.minutes % 60
-                    val durLabel = if (hrs > 0) "${hrs}h ${mins}m" else "${mins}m"
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = entry.label,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = durLabel,
-                                style = MaterialTheme.typography.labelSmall.tabular(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        LinearProgressIndicator(
-                            progress = { animatedRatio },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(PillShape),
-                        )
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Was today's screen time worth it?",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = todayRecord?.reflectionWorthIt == true,
-                        onClick = { onSetEndOfDayReflection(true) },
-                        label = { Text("Yes, intentional") },
-                    )
-                    FilterChip(
-                        selected = todayRecord?.reflectionWorthIt == false,
-                        onClick = { onSetEndOfDayReflection(false) },
-                        label = { Text("Not really") },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AwarenessStatColumn(
-    label: String,
-    value: String,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium.tabular(),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

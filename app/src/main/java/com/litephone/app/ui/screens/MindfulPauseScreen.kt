@@ -2,7 +2,6 @@ package com.litephone.app.ui.screens
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -17,10 +16,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +38,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.litephone.app.ui.components.ExpressiveAdaptiveContainer
+import com.litephone.app.ui.theme.ExpressiveEmphasizedEasing
+import com.litephone.app.ui.theme.MdSpacing
 import com.litephone.app.ui.theme.PillShape
 import com.litephone.app.ui.theme.RollingCountdownText
 import com.litephone.app.ui.theme.tabular
@@ -98,7 +99,7 @@ fun MindfulPauseScreen(
         initialValue = 0.72f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3_600, easing = ExpressiveEmphasizedEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "breathScale",
@@ -111,16 +112,19 @@ fun MindfulPauseScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        Column(
+        ExpressiveAdaptiveContainer(
+            maxWidth = 600.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(innerPadding),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = MdSpacing.lg, vertical = 28.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             Surface(
                 shape = PillShape,
                 color = if (isDailyLimitReached) {
@@ -181,7 +185,7 @@ fun MindfulPauseScreen(
                     }
                     RollingCountdownText(
                         text = if (isUnlocked) "Ready" else "${secondsLeft}s",
-                        style = MaterialTheme.typography.displaySmall.tabular(),
+                        style = MaterialTheme.typography.displaySmallEmphasized.tabular(),
                         color = MaterialTheme.colorScheme.onBackground,
                         rollUp = false,
                     )
@@ -193,7 +197,7 @@ fun MindfulPauseScreen(
                 ) {
                     Text(
                         text = if (isDailyLimitReached) "Time limit reached" else "Take a breath",
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineLargeEmphasized,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                     )
@@ -217,18 +221,18 @@ fun MindfulPauseScreen(
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(MdSpacing.sm),
             ) {
                 Button(
                     onClick = onStayHere,
                     shape = PillShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                 ) {
                     Text(
                         text = if (isDailyLimitReached) "Close $appLabel" else "Stay here",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
                     )
                 }
 
@@ -246,7 +250,7 @@ fun MindfulPauseScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("mindful_pause_open_button"),
                 ) {
                     Text(
@@ -255,12 +259,13 @@ fun MindfulPauseScreen(
                             isDailyLimitReached -> "+5 min override"
                             else -> "Open $appLabel"
                         },
-                        style = MaterialTheme.typography.labelLarge.tabular(),
+                        style = MaterialTheme.typography.labelLargeEmphasized.tabular(),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(MdSpacing.xxs))
             }
+        }
         }
     }
 }

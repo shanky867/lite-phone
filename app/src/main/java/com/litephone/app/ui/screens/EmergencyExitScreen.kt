@@ -18,11 +18,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,13 +56,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.litephone.app.ui.components.ExpressiveAdaptiveContainer
+import com.litephone.app.ui.theme.MdSpacing
 import com.litephone.app.ui.theme.PillShape
 import com.litephone.app.ui.theme.tabular
 import kotlinx.coroutines.delay
@@ -144,6 +147,7 @@ fun EmergencyExitScreen(
             isHolding -> MaterialTheme.colorScheme.tertiaryContainer
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
+        animationSpec = motionScheme.defaultEffectsSpec(),
         label = "holdSurfaceColor",
     )
 
@@ -153,6 +157,7 @@ fun EmergencyExitScreen(
             isHolding -> MaterialTheme.colorScheme.onTertiaryContainer
             else -> MaterialTheme.colorScheme.onSurface
         },
+        animationSpec = motionScheme.defaultEffectsSpec(),
         label = "holdContentColor",
     )
 
@@ -160,17 +165,20 @@ fun EmergencyExitScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        Column(
+        ExpressiveAdaptiveContainer(
+            maxWidth = 600.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .imePadding(),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = MdSpacing.lg, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -217,7 +225,7 @@ fun EmergencyExitScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Pause before leaving",
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineLargeEmphasized,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
@@ -233,11 +241,11 @@ fun EmergencyExitScreen(
                 shape = PillShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .heightIn(min = 56.dp),
             ) {
                 Text(
                     text = "Return to focus",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
                 )
             }
 
@@ -304,6 +312,17 @@ fun EmergencyExitScreen(
                                     "Hold completed"
                                 } else {
                                     "Press and hold for 10 seconds to unlock step 2"
+                                }
+                                if (!isHoldCompleted) {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Unlock step 2 via accessibility") {
+                                            holdProgress = 1f
+                                            isHoldCompleted = true
+                                            isHolding = false
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            true
+                                        },
+                                    )
                                 }
                             }
                             .pointerInput(isHoldCompleted) {
@@ -397,7 +416,8 @@ fun EmergencyExitScreen(
 
                     AnimatedVisibility(
                         visible = isHoldCompleted,
-                        enter = fadeIn() + expandVertically(),
+                        enter = fadeIn(motionScheme.defaultEffectsSpec()) +
+                            expandVertically(motionScheme.defaultSpatialSpec()),
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -444,11 +464,11 @@ fun EmergencyExitScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp),
+                                    .heightIn(min = 52.dp),
                             ) {
                                 Text(
                                     text = "End Focus Session",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                 )
                             }
                         }
@@ -456,7 +476,8 @@ fun EmergencyExitScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(MdSpacing.xs))
+        }
         }
     }
 }

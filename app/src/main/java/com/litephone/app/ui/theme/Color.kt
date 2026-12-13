@@ -5,27 +5,27 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 // Botanical Calm — Light palette (warm linen & forest sage)
-val LinenBackground = Color(0xFFF7F5EE)
-val LinenSurfaceContainerLowest = Color(0xFFFDFBF6)
-val LinenSurfaceContainerLow = Color(0xFFF0EDE3)
-val LinenSurfaceContainer = Color(0xFFE8E6DA)
-val LinenSurfaceContainerHigh = Color(0xFFDFDDD0)
-val LinenSurfaceContainerHighest = Color(0xFFD6D4C6)
+val LinenBackground = Color(0xFFF6F4EC)
+val LinenSurfaceContainerLowest = Color(0xFFFFFDF9)
+val LinenSurfaceContainerLow = Color(0xFFEEECE1)
+val LinenSurfaceContainer = Color(0xFFE4E2D5)
+val LinenSurfaceContainerHigh = Color(0xFFDAD8CA)
+val LinenSurfaceContainerHighest = Color(0xFFCFCDC0)
 
-val ForestSagePrimary = Color(0xFF2D5A3D)
+val ForestSagePrimary = Color(0xFF21603C)
 val ForestSageOnPrimary = Color(0xFFFFFFFF)
-val ForestSagePrimaryContainer = Color(0xFFB6E5C1)
-val ForestSageOnPrimaryContainer = Color(0xFF072110)
+val ForestSagePrimaryContainer = Color(0xFFA6EBC0)
+val ForestSageOnPrimaryContainer = Color(0xFF002110)
 
-val MossSecondary = Color(0xFF4F6353)
+val MossSecondary = Color(0xFF4B6452)
 val MossOnSecondary = Color(0xFFFFFFFF)
-val MossSecondaryContainer = Color(0xFFD2E8D5)
-val MossOnSecondaryContainer = Color(0xFF0D1F13)
+val MossSecondaryContainer = Color(0xFFCDE9D3)
+val MossOnSecondaryContainer = Color(0xFF092012)
 
-val TerracottaTertiary = Color(0xFFA85134)
+val TerracottaTertiary = Color(0xFFAE4C2D)
 val TerracottaOnTertiary = Color(0xFFFFFFFF)
-val TerracottaTertiaryContainer = Color(0xFFFFDBD0)
-val TerracottaOnTertiaryContainer = Color(0xFF3A0B00)
+val TerracottaTertiaryContainer = Color(0xFFFFD9CB)
+val TerracottaOnTertiaryContainer = Color(0xFF3C0A00)
 
 val LightOnSurface = Color(0xFF1A1D19)
 val LightSurfaceVariant = Color(0xFFE2E0D5)
@@ -40,26 +40,26 @@ val LightInverseSurface = Color(0xFF2E312C)
 val LightInverseOnSurface = Color(0xFFF1EFE8)
 
 // Botanical Calm — Dark palette (obsidian olive & luminous sage)
-val ObsidianBackground = Color(0xFF101410)
-val ObsidianSurfaceContainerLowest = Color(0xFF0B0F0B)
-val ObsidianSurfaceContainerLow = Color(0xFF181D18)
-val ObsidianSurfaceContainer = Color(0xFF1E251F)
-val ObsidianSurfaceContainerHigh = Color(0xFF273028)
-val ObsidianSurfaceContainerHighest = Color(0xFF323B33)
+val ObsidianBackground = Color(0xFF0E130F)
+val ObsidianSurfaceContainerLowest = Color(0xFF090D0A)
+val ObsidianSurfaceContainerLow = Color(0xFF171E18)
+val ObsidianSurfaceContainer = Color(0xFF1F2821)
+val ObsidianSurfaceContainerHigh = Color(0xFF29342B)
+val ObsidianSurfaceContainerHighest = Color(0xFF344136)
 
-val LuminousSagePrimary = Color(0xFF9CD4AE)
+val LuminousSagePrimary = Color(0xFF9EE4B5)
 val LuminousSageOnPrimary = Color(0xFF00391D)
-val LuminousSagePrimaryContainer = Color(0xFF134227)
-val LuminousSageOnPrimaryContainer = Color(0xFFB6E5C1)
+val LuminousSagePrimaryContainer = Color(0xFF1A5130)
+val LuminousSageOnPrimaryContainer = Color(0xFFBDF5CF)
 
-val EucalyptusSecondary = Color(0xFFB5CCBA)
-val EucalyptusOnSecondary = Color(0xFF223527)
-val EucalyptusSecondaryContainer = Color(0xFF384B3C)
-val EucalyptusOnSecondaryContainer = Color(0xFFD2E8D5)
+val EucalyptusSecondary = Color(0xFFB4D0BA)
+val EucalyptusOnSecondary = Color(0xFF203626)
+val EucalyptusSecondaryContainer = Color(0xFF354E3B)
+val EucalyptusOnSecondaryContainer = Color(0xFFD0ECD6)
 
-val ClayTertiary = Color(0xFFF2B49C)
-val ClayOnTertiary = Color(0xFF4E1F0C)
-val ClayTertiaryContainer = Color(0xFF6A321D)
+val ClayTertiary = Color(0xFFFFB79B)
+val ClayOnTertiary = Color(0xFF541F09)
+val ClayTertiaryContainer = Color(0xFF77361E)
 val ClayOnTertiaryContainer = Color(0xFFFFDBD0)
 
 val DarkOnSurface = Color(0xFFE1E3DC)
@@ -108,6 +108,21 @@ val BotanicalLightColorScheme = lightColorScheme(
     inverseOnSurface = LightInverseOnSurface,
     inversePrimary = LuminousSagePrimary,
     surfaceTint = ForestSagePrimary,
+    surfaceDim = Color(0xFFD7D5C8),
+    surfaceBright = Color(0xFFFAF8F0),
+    scrim = Color(0xFF000000),
+    primaryFixed = ForestSagePrimaryContainer,
+    primaryFixedDim = Color(0xFF8BD0A6),
+    onPrimaryFixed = ForestSageOnPrimaryContainer,
+    onPrimaryFixedVariant = Color(0xFF004F2C),
+    secondaryFixed = MossSecondaryContainer,
+    secondaryFixedDim = Color(0xFFB1CDB8),
+    onSecondaryFixed = MossOnSecondaryContainer,
+    onSecondaryFixedVariant = Color(0xFF344C3B),
+    tertiaryFixed = TerracottaTertiaryContainer,
+    tertiaryFixedDim = Color(0xFFFFB59A),
+    onTertiaryFixed = TerracottaOnTertiaryContainer,
+    onTertiaryFixedVariant = Color(0xFF8A3519),
 )
 
 val BotanicalDarkColorScheme = darkColorScheme(
@@ -144,6 +159,21 @@ val BotanicalDarkColorScheme = darkColorScheme(
     inverseOnSurface = DarkInverseOnSurface,
     inversePrimary = ForestSagePrimary,
     surfaceTint = LuminousSagePrimary,
+    surfaceDim = Color(0xFF0A0F0B),
+    surfaceBright = Color(0xFF323C34),
+    scrim = Color(0xFF000000),
+    primaryFixed = Color(0xFFBDF5CF),
+    primaryFixedDim = LuminousSagePrimary,
+    onPrimaryFixed = Color(0xFF002110),
+    onPrimaryFixedVariant = LuminousSagePrimaryContainer,
+    secondaryFixed = EucalyptusOnSecondaryContainer,
+    secondaryFixedDim = EucalyptusSecondary,
+    onSecondaryFixed = Color(0xFF0B2012),
+    onSecondaryFixedVariant = EucalyptusSecondaryContainer,
+    tertiaryFixed = ClayOnTertiaryContainer,
+    tertiaryFixedDim = ClayTertiary,
+    onTertiaryFixed = Color(0xFF3A0D00),
+    onTertiaryFixedVariant = ClayTertiaryContainer,
 )
 
 val AmoledDarkColorScheme = darkColorScheme(
@@ -180,6 +210,21 @@ val AmoledDarkColorScheme = darkColorScheme(
     inverseOnSurface = Color.Black,
     inversePrimary = Color(0xFF2D5A3D),
     surfaceTint = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceBright = Color(0xFF2C2E2C),
+    scrim = Color.Black,
+    primaryFixed = Color(0xFFE6ECE8),
+    primaryFixedDim = Color(0xFFC8D2CC),
+    onPrimaryFixed = Color(0xFF0A0D0B),
+    onPrimaryFixedVariant = Color(0xFF1E2420),
+    secondaryFixed = Color(0xFFD5E2D9),
+    secondaryFixedDim = Color(0xFFB5C4BA),
+    onSecondaryFixed = Color(0xFF101612),
+    onSecondaryFixedVariant = Color(0xFF242E27),
+    tertiaryFixed = Color(0xFFF5DDD0),
+    tertiaryFixedDim = Color(0xFFD8B8A8),
+    onTertiaryFixed = Color(0xFF1A100B),
+    onTertiaryFixedVariant = Color(0xFF332219),
 )
 
 val EInkColorScheme = lightColorScheme(
@@ -216,4 +261,19 @@ val EInkColorScheme = lightColorScheme(
     inverseOnSurface = Color.White,
     inversePrimary = Color.White,
     surfaceTint = Color.White,
+    surfaceDim = Color(0xFFDADADA),
+    surfaceBright = Color.White,
+    scrim = Color.Black,
+    primaryFixed = Color(0xFFE6E6E6),
+    primaryFixedDim = Color(0xFFCCCCCC),
+    onPrimaryFixed = Color.Black,
+    onPrimaryFixedVariant = Color(0xFF262626),
+    secondaryFixed = Color(0xFFEBEBEB),
+    secondaryFixedDim = Color(0xFFD4D4D4),
+    onSecondaryFixed = Color.Black,
+    onSecondaryFixedVariant = Color(0xFF2E2E2E),
+    tertiaryFixed = Color(0xFFE0E0E0),
+    tertiaryFixedDim = Color(0xFFC8C8C8),
+    onTertiaryFixed = Color.Black,
+    onTertiaryFixedVariant = Color(0xFF404040),
 )

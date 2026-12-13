@@ -50,6 +50,22 @@ class BlockingPolicyEngineTest {
     }
 
     @Test
+    fun `cold boot snapshot preserves allowedPackages during active focus session`() {
+        val state = FocusPersistedState(
+            activeSession = defaultSession,
+            allowedPackages = setOf("com.example.allowed"),
+        )
+        assertEquals(
+            BlockingDecision.Allow,
+            BlockingPolicyEngine.evaluate("com.example.allowed", null, state, defaultEnv, 5_000L),
+        )
+        assertEquals(
+            BlockingDecision.Block("com.example.blocked", isSettingsGuard = false),
+            BlockingPolicyEngine.evaluate("com.example.blocked", null, state, defaultEnv, 5_000L),
+        )
+    }
+
+    @Test
     fun `when current time reaches or passes endEpochMs returns SessionExpired`() {
         val state = FocusPersistedState(
             allowedPackages = setOf("com.whatsapp"),

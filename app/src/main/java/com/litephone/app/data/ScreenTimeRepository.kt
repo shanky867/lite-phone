@@ -113,38 +113,6 @@ class ScreenTimeRepository(context: Context) {
         ).also { latestSnapshot = it }
     }
 
-    /** Aggregates per-app foreground time over the past [days] (7 or 30 days) for Focus trend charts. */
-    suspend fun queryMultiDayTopApps(
-        days: Int,
-        nowEpochMs: Long = System.currentTimeMillis(),
-        labelResolver: (String) -> String,
-    ): List<AppScreenTimeEntry> = withContext(Dispatchers.IO) {
-        val usageStatsManager = appContext.getSystemService(UsageStatsManager::class.java)
-            ?: return@withContext emptyList()
-        val windowStartMs = nowEpochMs - days.coerceAtLeast(1) * 24 * 60 * 60_000L
-        val excluded = setOf(
-            BlockingPolicyEngine.LITE_PHONE_PACKAGE,
-            "com.android.systemui",
-            "android",
-        )
-        val aggregated = runCatching {
-            usageStatsManager.queryAndAggregateUsageStats(windowStartMs, nowEpochMs)
-        }.getOrDefault(emptyMap())
-        aggregated.entries
-            .asSequence()
-            .filter { (pkg, stats) -> pkg !in excluded && stats.totalTimeInForeground >= MIN_APP_ENTRY_MS }
-            .sortedByDescending { it.value.totalTimeInForeground }
-            .take(6)
-            .map { (pkg, stats) ->
-                AppScreenTimeEntry(
-                    packageName = pkg,
-                    label = labelResolver(pkg).ifBlank { pkg },
-                    durationMs = stats.totalTimeInForeground,
-                )
-            }
-            .toList()
-    }
-
     private companion object {
         const val MIN_APP_ENTRY_MS = 10_000L
         const val MAX_TOP_APPS = 8

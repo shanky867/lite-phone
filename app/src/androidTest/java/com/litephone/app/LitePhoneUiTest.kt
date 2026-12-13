@@ -5,24 +5,18 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.down
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.up
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.litephone.app.domain.HomeAppsOrganizer
 import com.litephone.app.domain.model.ActiveSession
-import com.litephone.app.domain.model.BatteryStatus
 import com.litephone.app.domain.model.BlockedAppStat
 import com.litephone.app.domain.model.DailyFocusPoint
 import com.litephone.app.domain.model.DndSnapshot
@@ -30,17 +24,14 @@ import com.litephone.app.domain.model.FocusInsights
 import com.litephone.app.domain.model.FocusPersistedState
 import com.litephone.app.domain.model.InstalledAppInfo
 import com.litephone.app.domain.model.PermissionState
-import com.litephone.app.domain.model.ScreenTimeSnapshot
 import com.litephone.app.domain.model.SessionOutcome
 import com.litephone.app.domain.model.SessionRecord
 import com.litephone.app.domain.model.ThemeMode
-import com.litephone.app.domain.model.WeatherCache
 import com.litephone.app.ui.LitePhoneUiState
-import com.litephone.app.ui.screens.AllAppsScreen
 import com.litephone.app.ui.screens.EMERGENCY_EXIT_PHRASE
 import com.litephone.app.ui.screens.EmergencyExitScreen
 import com.litephone.app.ui.screens.FocusHubScreen
-import com.litephone.app.ui.screens.HomeScreen
+import com.litephone.app.ui.screens.FocusPage
 import com.litephone.app.ui.screens.MindfulPauseScreen
 import com.litephone.app.ui.screens.SessionSummaryScreen
 import com.litephone.app.ui.theme.LitePhoneTheme
@@ -58,7 +49,7 @@ class LitePhoneUiTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun homeScreen_durationUntilToggleAndPresetSelection() {
+    fun focusPage_durationUntilToggleAndPresetSelection() {
         var startedDurationMs: Long? = null
 
         val uiState = LitePhoneUiState(
@@ -71,23 +62,22 @@ class LitePhoneUiTest {
                 dndAccessGranted = true,
                 notificationsGranted = true,
                 exactAlarmsGranted = true,
-                isDefaultLauncher = true,
             ),
             nowEpochMs = 1_700_000_000_000L,
         )
 
         composeRule.setContent {
             LitePhoneTheme(themeMode = ThemeMode.LIGHT, useDynamicColor = false) {
-                HomeScreen(
+                FocusPage(
                     uiState = uiState,
                     onStartDurationSession = { startedDurationMs = it },
                     onStartUntilTimeSession = {},
-                    onToggleAutoDnd = {},
-                    onSetThemeMode = {},
-                    onSetUseDynamicColor = {},
-                    onOpenAllowedApps = {},
+                    onSetDailyFocusGoalMinutes = {},
                     onOpenPermissions = {},
-                    initialPage = 2,
+                    onOpenAllowedApps = {},
+                    onOpenAppLimits = {},
+                    onOpenSettings = {},
+                    resolveAppLabel = { it },
                 )
             }
         }
@@ -113,103 +103,7 @@ class LitePhoneUiTest {
     }
 
     @Test
-    fun appsHomePage_displaysClockGlanceAppsLongPressActionsAndSwipesLeftToFocus() {
-        var launchedPkg: String? = null
-        var pinnedPkg: String? = null
-        var dialerLaunched = false
-
-        val launcherApps = listOf(
-            InstalledAppInfo("com.example.messages", "Messages"),
-            InstalledAppInfo("com.example.camera", "Camera"),
-            InstalledAppInfo("com.example.notes", "Field Notes"),
-        )
-        val persisted = FocusPersistedState(
-            themeMode = ThemeMode.LIGHT,
-            useDynamicColor = false,
-            pinnedPackages = listOf("com.example.messages"),
-            weatherCache = WeatherCache(
-                locationName = "Seattle",
-                temperatureCelsius = 22.0,
-                weatherCode = 0,
-                updatedAtEpochMs = 1_700_000_000_000L,
-            ),
-        )
-        val organized = HomeAppsOrganizer.organize(launcherApps, persisted)
-
-        val uiState = LitePhoneUiState(
-            persisted = persisted,
-            permissions = PermissionState(
-                accessibilityEnabled = true,
-                dndAccessGranted = true,
-                notificationsGranted = true,
-                exactAlarmsGranted = true,
-                isDefaultLauncher = true,
-                usageStatsGranted = true,
-                activityRecognitionGranted = true,
-            ),
-            allLauncherApps = launcherApps,
-            pinnedApps = organized.pinnedApps,
-            alphabeticalApps = organized.alphabeticalApps,
-            allVisibleApps = organized.allVisibleApps,
-            batteryStatus = BatteryStatus(percent = 84, isCharging = false),
-            screenTime = ScreenTimeSnapshot(totalDurationMs = 84 * 60_000L),
-            todaySteps = 4_280,
-            hasStepSensor = true,
-            nowEpochMs = 1_700_000_000_000L,
-            defaultDialerLabel = "Phone",
-        )
-
-        composeRule.setContent {
-            LitePhoneTheme(themeMode = ThemeMode.LIGHT, useDynamicColor = false) {
-                HomeScreen(
-                    uiState = uiState,
-                    onStartDurationSession = {},
-                    onStartUntilTimeSession = {},
-                    onToggleAutoDnd = {},
-                    onSetThemeMode = {},
-                    onSetUseDynamicColor = {},
-                    onOpenAllowedApps = {},
-                    onOpenPermissions = {},
-                    onLaunchDialer = { dialerLaunched = true },
-                    onLaunchApp = { launchedPkg = it },
-                    onTogglePinPackage = { pinnedPkg = it },
-                )
-            }
-        }
-
-        // Front screen shows clock glance metrics and pinned apps while hiding unpinned A-Z apps.
-        composeRule.onNodeWithText("22° Clear").assertIsDisplayed()
-        composeRule.onNodeWithText("1h 24m").assertIsDisplayed()
-        composeRule.onNodeWithText("84%").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Pinned").assertIsDisplayed()
-        composeRule.onNodeWithText("Messages").assertIsDisplayed()
-        composeRule.onNodeWithText("Camera").assertDoesNotExist()
-        composeRule.onNodeWithText("Field Notes").assertDoesNotExist()
-        composeRule.onNodeWithText("Lite Phone settings").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Start Lite Mode").assertDoesNotExist()
-
-        composeRule.onNodeWithText("Messages").performClick()
-        assertEquals("com.example.messages", launchedPkg)
-
-        composeRule.onNodeWithContentDescription("Phone").performClick()
-        assertTrue(dialerLaunched)
-
-        // Long-press opens the app action sheet.
-        composeRule.onNodeWithText("Messages").performTouchInput { longClick() }
-        composeRule.onNodeWithText("Unpin from home").assertIsDisplayed().performClick()
-        assertEquals("com.example.messages", pinnedPkg)
-
-        // Swiping left moves to the Focus page.
-        composeRule.onRoot().performTouchInput { swipeLeft() }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Start Lite Mode").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
     fun focusPage_displaysDailyGoalWeeklyChartAndTopPausedApps() {
-        val launcherApps = listOf(
-            InstalledAppInfo("com.instagram.android", "Instagram"),
-        )
         val insights = FocusInsights(
             todayFocusedMinutes = 45,
             todayBlockedAttempts = 5,
@@ -238,24 +132,25 @@ class LitePhoneUiTest {
                 dndAccessGranted = true,
                 notificationsGranted = true,
                 exactAlarmsGranted = true,
-                isDefaultLauncher = true,
             ),
-            allLauncherApps = launcherApps,
+            installedApps = listOf(InstalledAppInfo("com.instagram.android", "Instagram")),
             nowEpochMs = 1_700_000_000_000L,
         )
 
         composeRule.setContent {
             LitePhoneTheme(themeMode = ThemeMode.LIGHT, useDynamicColor = false) {
-                HomeScreen(
+                FocusPage(
                     uiState = uiState,
                     onStartDurationSession = {},
                     onStartUntilTimeSession = {},
-                    onToggleAutoDnd = {},
-                    onSetThemeMode = {},
-                    onSetUseDynamicColor = {},
-                    onOpenAllowedApps = {},
+                    onSetDailyFocusGoalMinutes = {},
                     onOpenPermissions = {},
-                    initialPage = 2,
+                    onOpenAllowedApps = {},
+                    onOpenAppLimits = {},
+                    onOpenSettings = {},
+                    resolveAppLabel = { pkg ->
+                        if (pkg == "com.instagram.android") "Instagram" else pkg
+                    },
                 )
             }
         }
@@ -267,6 +162,45 @@ class LitePhoneUiTest {
         composeRule.onNodeWithText("Top paused apps").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Instagram").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("5 paused").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun focusPage_startsSessionAndPromptsFocusGuardWhenAccessibilityDisabled() {
+        var startedDurationMs: Long? = null
+        var openedPermissions = false
+        val uiState = LitePhoneUiState(
+            persisted = FocusPersistedState(
+                themeMode = ThemeMode.LIGHT,
+                useDynamicColor = false,
+            ),
+            permissions = PermissionState(
+                accessibilityEnabled = false,
+            ),
+            nowEpochMs = 1_700_000_000_000L,
+        )
+
+        composeRule.setContent {
+            LitePhoneTheme(themeMode = ThemeMode.LIGHT, useDynamicColor = false) {
+                FocusPage(
+                    uiState = uiState,
+                    onStartDurationSession = { startedDurationMs = it },
+                    onStartUntilTimeSession = {},
+                    onSetDailyFocusGoalMinutes = {},
+                    onOpenPermissions = { openedPermissions = true },
+                    onOpenAllowedApps = {},
+                    onOpenAppLimits = {},
+                    onOpenSettings = {},
+                    resolveAppLabel = { it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Enable Focus Guard (Accessibility) to block other apps. Tap to set up.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Start Lite Mode").performScrollTo().performClick()
+        assertFalse(openedPermissions)
+        assertTrue((startedDurationMs ?: 0L) > 0L)
     }
 
     @Test
@@ -307,52 +241,6 @@ class LitePhoneUiTest {
     }
 
     @Test
-    fun allAppsScreen_displaysAllAppsFiltersSearchAndLaunches() {
-        var launchedPkg: String? = null
-
-        val uiState = LitePhoneUiState(
-            persisted = FocusPersistedState(
-                allowedPackages = setOf("com.example.notes"),
-                themeMode = ThemeMode.LIGHT,
-                useDynamicColor = false,
-            ),
-            allLauncherApps = listOf(
-                InstalledAppInfo("com.example.camera", "Camera"),
-                InstalledAppInfo("com.example.notes", "Field Notes"),
-                InstalledAppInfo("com.android.settings", "Settings"),
-            ),
-        )
-
-        composeRule.setContent {
-            LitePhoneTheme(themeMode = ThemeMode.LIGHT, useDynamicColor = false) {
-                AllAppsScreen(
-                    uiState = uiState,
-                    loadAppIcon = { null },
-                    onLaunchApp = { launchedPkg = it },
-                    onBack = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithText("All apps").assertIsDisplayed()
-        composeRule.onNodeWithText("Camera").assertIsDisplayed()
-        composeRule.onNodeWithText("Field Notes").assertIsDisplayed()
-        composeRule.onNodeWithText("Focus").assertIsDisplayed()
-        composeRule.onNodeWithText("Settings").assertIsDisplayed()
-
-        composeRule.onNode(hasSetTextAction()).performTextInput("sett")
-        composeRule.onNodeWithText("Settings").assertIsDisplayed()
-        composeRule.onNodeWithText("Camera").assertDoesNotExist()
-        composeRule.onNodeWithText("Field Notes").assertDoesNotExist()
-
-        composeRule.onNodeWithText("Settings").performClick()
-        assertEquals("com.android.settings", launchedPkg)
-
-        composeRule.onNodeWithContentDescription("Clear search").performClick()
-        composeRule.onNodeWithText("Camera").assertIsDisplayed()
-    }
-
-    @Test
     fun focusHubScreen_rendersTextOnlyAppsHidesAllAppsAndTriggersControls() {
         var launchedPkg: String? = null
         var launchedDialer = false
@@ -382,11 +270,6 @@ class LitePhoneUiTest {
                 InstalledAppInfo("com.example.music", "Calm Audio"),
                 InstalledAppInfo("com.example.notes", "Field Notes"),
             ),
-            allLauncherApps = listOf(
-                InstalledAppInfo("com.example.music", "Calm Audio"),
-                InstalledAppInfo("com.example.notes", "Field Notes"),
-                InstalledAppInfo("com.android.settings", "Settings"),
-            ),
             defaultDialerLabel = "Phone",
         )
 
@@ -394,7 +277,7 @@ class LitePhoneUiTest {
             LitePhoneTheme(themeMode = ThemeMode.LIGHT, useDynamicColor = false) {
                 FocusHubScreen(
                     uiState = uiState,
-                    onLaunchApp = { launchedPkg = it },
+                    onLaunchApp = { pkg, _ -> launchedPkg = pkg },
                     onLaunchDialer = { launchedDialer = true },
                     onExtendFifteenMinutes = { extended = true },
                     onOpenEmergencyExit = { openedEmergencyExit = true },
@@ -488,10 +371,13 @@ class LitePhoneUiTest {
         // Exact phrase (even with surrounding whitespace / differing case) enables exit.
         composeRule.onNodeWithTag("emergency_phrase_field")
             .performTextReplacement("  $EMERGENCY_EXIT_PHRASE  ")
+        Espresso.closeSoftKeyboard()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText("End Focus Session")
             .performScrollTo()
             .assertIsEnabled()
             .performClick()
+        composeRule.waitForIdle()
         assertTrue(confirmedExit)
 
         composeRule.onNodeWithText("Return to focus").performScrollTo().performClick()

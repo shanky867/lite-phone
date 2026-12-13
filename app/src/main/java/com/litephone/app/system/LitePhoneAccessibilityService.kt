@@ -3,10 +3,8 @@ package com.litephone.app.system
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Intent
-import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityWindowInfo
 import com.litephone.app.LitePhoneApplication
 import com.litephone.app.domain.BlockingPolicyEngine
 import com.litephone.app.domain.model.BlockingDecision
@@ -18,10 +16,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Monitors foreground window transitions and visible application windows during active focus sessions,
- * delegating blocking/redirect/expiry policy to [BlockingPolicyEngine].
+ * Monitors foreground window transitions during active focus sessions and for configured daily
+ * limits / Mindful Pause, delegating policy decisions to [BlockingPolicyEngine].
  */
 class LitePhoneAccessibilityService : AccessibilityService() {
 
@@ -34,10 +33,10 @@ class LitePhoneAccessibilityService : AccessibilityService() {
     private var lastMindfulPausePackage: String? = null
     private var lastMindfulPauseElapsedMs: Long = 0L
     private var sessionExpireJob: Job? = null
+    private val lastUsageRefreshByPackage = ConcurrentHashMap<String, Long>()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        activeInstance = this
         val app = applicationContext as? LitePhoneApplication ?: return
         serviceScope.launch {
             app.container.sessionController.reconcileSessionState()
@@ -45,11 +44,7 @@ class LitePhoneAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
-        val eventType = event.eventType
-        if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
-        ) {
+        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             return
         }
 
@@ -59,157 +54,121 @@ class LitePhoneAccessibilityService : AccessibilityService() {
             repository.state.value
         } else {
             val syncActive = repository.readActiveSessionSnapshotSync() ?: return
-            FocusPersistedState(activeSession = syncActive)
+            FocusPersistedState(
+                activeSession = syncActive,
+                allowedPackages = repository.readAllowedPackagesSnapshotSync(),
+            )
         }
         val env = app.container.systemPackageResolver.getEnvironmentPackages()
         val nowEpochMs = System.currentTimeMillis()
-        if (state.activeSession == null && !state.bedtimeModeEnabled) {
-            if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                val eventPkg = event.packageName?.toString()?.takeIf(String::isNotBlank) ?: return
-                val hasGracePass = app.container.mindfulPauseController.hasActivePass(
+        val eventPkg = event.packageName?.toString()?.takeIf(String::isNotBlank) ?: return
+
+        if (state.activeSession == null) {
+            if (lastClassByPackage.isNotEmpty()) {
+                lastClassByPackage.clear()
+            }
+            val hasGracePass = app.container.mindfulPauseController.hasActivePass(
+                packageName = eventPkg,
+                nowEpochMs = nowEpochMs,
+            )
+            val todayMinutes = app.container.screenTimeRepository.getCachedUsageMinutes(eventPkg)
+            val action = BlockingPolicyEngine.evaluateDailyLimit(
+                packageName = eventPkg,
+                todayUsageMinutes = todayMinutes,
+                state = state,
+                env = env,
+                hasActiveGracePass = hasGracePass,
+            )
+            when (action) {
+                BlockingPolicyEngine.DailyLimitAction.HARD_BLOCK -> {
+                    triggerBlock(app, eventPkg, isSettingsGuard = false)
+                    return
+                }
+                BlockingPolicyEngine.DailyLimitAction.SOFT_FRICTION_PAUSE -> {
+                    triggerMindfulPause(eventPkg, isDailyLimitReached = true)
+                    return
+                }
+                BlockingPolicyEngine.DailyLimitAction.ALLOW -> Unit
+            }
+            // Refresh usage stats throttled per-package so mid-use daily limits fire without returning.
+            if (eventPkg in state.appDailyLimitsMinutes && !hasGracePass) {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val lastRefresh = lastUsageRefreshByPackage[eventPkg] ?: 0L
+                if (nowElapsed - lastRefresh >= USAGE_REFRESH_THROTTLE_MS) {
+                    lastUsageRefreshByPackage[eventPkg] = nowElapsed
+                    serviceScope.launch {
+                        val snapshot = app.container.screenTimeRepository.queryTodayScreenTime(
+                            nowEpochMs = System.currentTimeMillis(),
+                            labelResolver = app.container.installedAppsRepository::getAppLabel,
+                        )
+                        val refreshedMinutes = snapshot.usageMinutesFor(eventPkg)
+                        val latestState = repository.state.value
+                        if (latestState.activeSession != null) {
+                            return@launch
+                        }
+                        when (
+                            BlockingPolicyEngine.evaluateDailyLimit(
+                                packageName = eventPkg,
+                                todayUsageMinutes = refreshedMinutes,
+                                state = latestState,
+                                env = env,
+                                hasActiveGracePass = app.container.mindfulPauseController.hasActivePass(
+                                    packageName = eventPkg,
+                                    nowEpochMs = System.currentTimeMillis(),
+                                ),
+                            )
+                        ) {
+                            BlockingPolicyEngine.DailyLimitAction.HARD_BLOCK ->
+                                triggerBlock(app, eventPkg, isSettingsGuard = false)
+                            BlockingPolicyEngine.DailyLimitAction.SOFT_FRICTION_PAUSE ->
+                                triggerMindfulPause(eventPkg, isDailyLimitReached = true)
+                            BlockingPolicyEngine.DailyLimitAction.ALLOW -> Unit
+                        }
+                    }
+                }
+            }
+            if (
+                BlockingPolicyEngine.shouldTriggerMindfulPause(
                     packageName = eventPkg,
-                    nowEpochMs = nowEpochMs,
+                    state = state,
+                    env = env,
+                    hasActiveGracePass = hasGracePass,
                 )
-                val todayMinutes = app.container.screenTimeRepository.getCachedUsageMinutes(eventPkg)
-                when (
-                    BlockingPolicyEngine.evaluateDailyLimit(
-                        packageName = eventPkg,
-                        todayUsageMinutes = todayMinutes,
-                        state = state,
-                        env = env,
-                        hasActiveGracePass = hasGracePass,
-                    )
-                ) {
-                    BlockingPolicyEngine.DailyLimitAction.HARD_BLOCK -> {
-                        triggerBlock(app, eventPkg, isSettingsGuard = false)
-                        return
-                    }
-                    BlockingPolicyEngine.DailyLimitAction.SOFT_FRICTION_PAUSE -> {
-                        triggerMindfulPause(eventPkg, isDailyLimitReached = true)
-                        return
-                    }
-                    BlockingPolicyEngine.DailyLimitAction.ALLOW -> Unit
-                }
-                if (
-                    BlockingPolicyEngine.shouldTriggerMindfulPause(
-                        packageName = eventPkg,
-                        state = state,
-                        env = env,
-                        hasActiveGracePass = hasGracePass,
-                    )
-                ) {
-                    triggerMindfulPause(eventPkg, isDailyLimitReached = false)
-                }
+            ) {
+                triggerMindfulPause(eventPkg, isDailyLimitReached = false)
             }
             return
         }
 
-        var pendingRedirect = false
-
-        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val eventPkg = event.packageName?.toString()?.takeIf(String::isNotBlank)
-            val eventCls = event.className?.toString()?.takeIf(String::isNotBlank)
-            if (eventPkg != null) {
-                val effectiveCls = if (eventCls != null && !isGenericViewClass(eventCls)) {
-                    lastClassByPackage[eventPkg] = eventCls
-                    eventCls
-                } else {
-                    lastClassByPackage[eventPkg] ?: eventCls
-                }
-                when (val decision = BlockingPolicyEngine.evaluate(eventPkg, effectiveCls, state, env, nowEpochMs)) {
-                    BlockingDecision.SessionExpired -> {
-                        triggerSessionExpired(app)
-                        return
-                    }
-                    is BlockingDecision.Block -> {
-                        triggerBlock(app, decision.packageName, decision.isSettingsGuard)
-                        return
-                    }
-                    BlockingDecision.RedirectToFocusHub -> {
-                        pendingRedirect = true
-                    }
-                    BlockingDecision.Allow -> Unit
-                }
+        val eventCls = event.className?.toString()?.takeIf(String::isNotBlank)
+        val effectiveCls = if (eventCls != null && !isGenericViewClass(eventCls)) {
+            if (lastClassByPackage.size > 64) {
+                lastClassByPackage.clear()
             }
+            lastClassByPackage[eventPkg] = eventCls
+            eventCls
+        } else {
+            lastClassByPackage[eventPkg] ?: eventCls
         }
-
-        val visibleAppPackages = collectVisibleApplicationPackages()
-        if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && visibleAppPackages.isNotEmpty()) {
-            lastClassByPackage.keys.retainAll(visibleAppPackages)
-        }
-
-        for (pkg in visibleAppPackages) {
-            val decision = BlockingPolicyEngine.evaluate(
-                packageName = pkg,
-                className = lastClassByPackage[pkg],
-                state = state,
-                env = env,
-                nowEpochMs = nowEpochMs,
-            )
-            when (decision) {
-                BlockingDecision.SessionExpired -> {
-                    triggerSessionExpired(app)
-                    return
-                }
-                is BlockingDecision.Block -> {
-                    triggerBlock(app, decision.packageName, decision.isSettingsGuard)
-                    return
-                }
-                BlockingDecision.RedirectToFocusHub -> {
-                    pendingRedirect = true
-                }
-                BlockingDecision.Allow -> Unit
+        when (val decision = BlockingPolicyEngine.evaluate(eventPkg, effectiveCls, state, env, nowEpochMs)) {
+            BlockingDecision.SessionExpired -> {
+                triggerSessionExpired(app)
             }
-        }
-
-        if (pendingRedirect) {
-            triggerRedirectToFocusHub()
+            is BlockingDecision.Block -> {
+                triggerBlock(app, decision.packageName, decision.isSettingsGuard)
+            }
+            BlockingDecision.RedirectToFocusHub -> {
+                triggerRedirectToFocusHub()
+            }
+            BlockingDecision.Allow -> Unit
         }
     }
 
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        if (activeInstance === this) {
-            activeInstance = null
-        }
         serviceScope.cancel()
         super.onDestroy()
-    }
-
-    fun lockScreen(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            runCatching { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }.getOrDefault(false)
-        } else {
-            false
-        }
-    }
-
-    fun expandNotificationsShade(): Boolean =
-        runCatching { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }.getOrDefault(false)
-
-    private fun collectVisibleApplicationPackages(): Set<String> {
-        val currentWindows = runCatching { windows }.getOrNull() ?: return emptySet()
-        if (currentWindows.isEmpty()) return emptySet()
-        val packages = LinkedHashSet<String>(currentWindows.size)
-        for (window in currentWindows) {
-            if (window.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
-                extractWindowPackage(window)?.let { packages.add(it) }
-            }
-        }
-        return packages
-    }
-
-    private fun extractWindowPackage(window: AccessibilityWindowInfo): String? {
-        val root = runCatching { window.root }.getOrNull() ?: return null
-        return try {
-            root.packageName?.toString()?.takeIf(String::isNotBlank)
-        } finally {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                @Suppress("DEPRECATION")
-                runCatching { root.recycle() }
-            }
-        }
     }
 
     private fun triggerBlock(
@@ -292,13 +251,10 @@ class LitePhoneAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        @Volatile
-        var activeInstance: LitePhoneAccessibilityService? = null
-            private set
-
         private const val BLOCK_DEBOUNCE_MS = 550L
         private const val REDIRECT_DEBOUNCE_MS = 500L
         private const val MINDFUL_PAUSE_DEBOUNCE_MS = 1_500L
+        private const val USAGE_REFRESH_THROTTLE_MS = 60_000L
         private const val MAIN_ACTIVITY_CLASS = "com.litephone.app.MainActivity"
         private const val BLOCKED_ACTIVITY_CLASS = "com.litephone.app.BlockedAppActivity"
         private const val EXTRA_BLOCKED_PACKAGE = "extra_blocked_package"

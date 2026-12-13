@@ -1,7 +1,6 @@
 package com.litephone.app.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,13 +19,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -45,6 +42,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.litephone.app.ui.LitePhoneUiState
+import com.litephone.app.ui.components.ExpressiveAdaptiveContainer
+import com.litephone.app.ui.components.ExpressiveGroupItem
+import com.litephone.app.ui.components.ExpressiveHeroCard
+import com.litephone.app.ui.components.ExpressiveSectionHeader
+import com.litephone.app.ui.theme.ExpressiveEmphasizedEasing
+import com.litephone.app.ui.theme.MdSpacing
 import com.litephone.app.ui.theme.PillShape
 import com.litephone.app.ui.theme.RollingCountdownText
 import com.litephone.app.ui.theme.tabular
@@ -92,7 +95,7 @@ fun FocusHubScreen(
         initialValue = 0.78f,
         targetValue = 1.25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1_400, easing = ExpressiveEmphasizedEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "focusDotScale",
@@ -101,7 +104,7 @@ fun FocusHubScreen(
         initialValue = 0.45f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_400, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1_400, easing = ExpressiveEmphasizedEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "focusDotAlpha",
@@ -113,14 +116,17 @@ fun FocusHubScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        Column(
+        ExpressiveAdaptiveContainer(
+            maxWidth = 640.dp,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(innerPadding),
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = MdSpacing.lg, vertical = MdSpacing.md),
+            ) {
             // Calm expressive top row: live time + status pills
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -164,16 +170,14 @@ fun FocusHubScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // Expressive Hero Timer
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ExpressiveHeroCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(horizontal = MdSpacing.lg, vertical = MdSpacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(MdSpacing.md),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -192,14 +196,14 @@ fun FocusHubScreen(
                         )
                         Text(
                             text = "Lite Mode",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLargeEmphasized,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
 
                     RollingCountdownText(
                         text = countdownText,
-                        style = MaterialTheme.typography.displayLarge.tabular(),
+                        style = MaterialTheme.typography.displayLargeEmphasized.tabular(),
                         color = MaterialTheme.colorScheme.onSurface,
                         rollUp = false,
                     )
@@ -213,36 +217,39 @@ fun FocusHubScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(MdSpacing.lg))
 
-            Text(
-                text = "Available apps",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp),
+            ExpressiveSectionHeader(
+                title = "Available apps",
+                modifier = Modifier.padding(bottom = MdSpacing.xs),
             )
 
             // Strictly text-only allowed apps list (zero app icons)
+            val totalAppRows = 1 + uiState.allowedAppInfos.size
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                contentPadding = PaddingValues(bottom = MdSpacing.sm),
             ) {
                 item(key = "__essential_dialer__") {
                     TextOnlyAppRow(
+                        index = 0,
+                        count = totalAppRows,
                         label = dialerLabel,
                         tag = "Calls",
                         onClick = onLaunchDialer,
                     )
                 }
 
-                items(
+                itemsIndexed(
                     items = uiState.allowedAppInfos,
-                    key = { it.packageName },
-                ) { app ->
+                    key = { _, it -> it.packageName },
+                ) { idx, app ->
                     TextOnlyAppRow(
+                        index = idx + 1,
+                        count = totalAppRows,
                         label = app.label,
                         tag = null,
                         onClick = { onLaunchApp(app.packageName, app.activityName) },
@@ -250,7 +257,7 @@ fun FocusHubScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(MdSpacing.sm))
 
             // Quiet bottom controls
             Row(
@@ -269,7 +276,7 @@ fun FocusHubScreen(
                 ) {
                     Text(
                         text = "+15 min",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
+                        style = MaterialTheme.typography.labelLargeEmphasized.tabular(),
                     )
                 }
 
@@ -294,6 +301,7 @@ fun FocusHubScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -320,15 +328,17 @@ private fun FocusStatusPill(
 
 @Composable
 private fun TextOnlyAppRow(
+    index: Int,
+    count: Int,
     label: String,
     tag: String?,
     onClick: () -> Unit,
 ) {
-    Surface(
+    ExpressiveGroupItem(
+        index = index,
+        count = count,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         onClick = onClick,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
